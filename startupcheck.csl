@@ -1,0 +1,137 @@
+﻿//using AspNetCoreRateLimit;
+using AspNetCoreRateLimit;
+using first.Configurations;
+using first.Data;
+using first.IRepository;
+using first.Repository;
+using first.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpsPolicy;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.OpenApi.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace first
+{
+    public class Startup
+    {
+        public Startup(IConfiguration configuration)
+        {
+            Configuration = configuration;
+        }
+
+        public IConfiguration Configuration { get; }
+
+        // This method gets called by the runtime. Use this method to add services to the container.
+        public void ConfigureServices(IServiceCollection services)
+        {
+
+
+            services.AddDbContext<DataBaseContext>(options =>
+                options.UseSqlServer(Configuration.GetConnectionString("SqlConnection"))
+            );
+            //services.AddMemoryCache();
+
+            //services.Configureratelimiting();
+            //services.AddHttpContextAccessor();
+
+            services.ConfigureHttpCacheHeaders(); 
+            services.AddResponseCaching();
+
+
+            services.AddAuthentication();
+            services.ConfigureIdentity();
+            services.ConfigureJWT(Configuration);
+             
+          //  services.AddControllers();
+            services.AddCors(o=>
+            {
+                o.AddPolicy("AllowAll", builder=>
+                builder.AllowAnyOrigin()
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                );
+            });
+            services.AddAutoMapper(typeof(MapperInitiallizer));
+            services.AddTransient<IUnitOfWork,  UnitofWork>();
+            services.AddScoped<IAuthManager, AuthManager>();
+            services.AddSwaggerGen(c =>
+            {
+                c.SwaggerDoc("v1", new OpenApiInfo { Title = "first", Version = "v1" });
+            });
+            services.AddControllers(config => {
+                config.CacheProfiles.Add("120SecondsDuration", new CacheProfile
+                {
+                    Duration = 120
+                });
+            }).AddNewtonsoftJson(op =>
+            op.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore);
+            
+            services.ConfigureVersoning();
+        }
+
+        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
+        public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+        {
+            if (env.IsDevelopment())
+            {
+                app.UseDeveloperExceptionPage();
+               }
+            app.UseSwagger();
+            app.UseSwaggerUI(c =>  
+
+
+             {
+                 string SwaggerJsonBasePath = string.IsNullOrWhiteSpace(c.RoutePrefix) ? "." : "..";
+                 c.SwaggerEndpoint($"{SwaggerJsonBasePath}/swagger/v1/swagger.json", "Hotel Listing API");
+
+             }
+
+
+            );
+
+            app.ConfigureExceptionHandler();
+            app.UseHttpsRedirection();
+
+
+
+
+            app.UseCors("AllowAll");
+
+            app.UseResponseCaching();
+            app.UseHttpCacheHeaders();
+
+          // app.UseIpRateLimiting();
+
+
+
+
+            app.
+            ();
+
+            app.UseAuthentication();
+            app.UseAuthorization();
+
+
+            app.UseEndpoints(endpoints =>
+            {
+                endpoints.MapControllerRoute(
+                    name: "default",
+                    pattern: "{controller=Home}/{action=index}/{id?}");
+
+
+
+                endpoints.MapControllers();
+            });
+        }
+    }
+}
